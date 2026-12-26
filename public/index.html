@@ -1,0 +1,67 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Flappy Danphe 3D</title>
+<style>*{margin:0;box-sizing:border-box;user-select:none}body{overflow:hidden;background:#8fd3ff;font:600 17px system-ui,sans-serif;color:#fff;text-shadow:0 2px 5px #0009;touch-action:none}canvas{display:block}
+#s{position:fixed;top:max(16px,env(safe-area-inset-top));width:100%;text-align:center;font-size:56px}
+#m{position:fixed;inset:0;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;text-align:center;padding:20px;background:#0b284066}
+h1{font-size:clamp(36px,10vw,68px);color:#ffd23f}button{font:inherit;padding:12px 26px;border:0;border-radius:30px;background:#e5383b;color:#fff;cursor:pointer}</style></head><body>
+<div id="s"></div>
+<div id="m"><h1>Flappy Danphe</h1><p id="t">Tap, click or press Space to flap the danphe. Fly between the bamboo poles.</p><button id="go">Fly</button><p id="b"></p></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(55,1,.1,300),gl=new THREE.WebGLRenderer({antialias:true});
+scene.background=new THREE.Color(0x8fd3ff);scene.fog=new THREE.Fog(0x8fd3ff,45,130);
+gl.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.prepend(gl.domElement);
+function size(){gl.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;
+  const z=cam.aspect<1?30:19;cam.position.set(-3,2,z);cam.lookAt(2,0,0);cam.updateProjectionMatrix()}
+addEventListener('resize',size);size();
+const sun=new THREE.DirectionalLight(0xffffff,.6);sun.position.set(-4,8,6);scene.add(sun,new THREE.HemisphereLight(0xffffff,0x446633,.75));
+const M=c=>new THREE.MeshLambertMaterial({color:c,side:THREE.DoubleSide});
+function mesh(g,c,p,x=0,y=0,z=0){const m=new THREE.Mesh(g,M(c));m.position.set(x,y,z);p.add(m);return m}
+mesh(new THREE.BoxGeometry(300,1,120),0x5a9e4b,scene,0,-10,-30);
+for(let i=0;i<9;i++){const h=14+Math.random()*14,x=-70+i*18;
+  mesh(new THREE.ConeGeometry(14,h,5),0x6d7f9e,scene,x,-10+h/2,-55-i%3*8);
+  mesh(new THREE.ConeGeometry(14*.32,h*.32,5),0xffffff,scene,x,-10+h*.84+.1,-55-i%3*8)}
+// danphe: Nepal's national bird
+const kite=new THREE.Group(),face=new THREE.Group();scene.add(kite);kite.add(face);face.rotation.y=-.45;
+const ball=new THREE.SphereGeometry(1,16,12);
+function blob(c,x,y,z,sx,sy,sz,p=face){const m=mesh(ball,c,p,x,y,z);m.scale.set(sx,sy,sz);return m}
+blob(0x1b4fd8,0,0,0,.9,.65,.62);blob(0x0f9d8a,.7,.5,0,.45,.45,.42);blob(0xd9622b,-.45,.12,0,.62,.42,.6);
+for(const z of[-.36,.36]){blob(0xffffff,.88,.6,z,.13,.13,.08);blob(0x111111,.93,.6,z*1.18,.06,.06,.05)}
+mesh(new THREE.ConeGeometry(.17,.5,8),0xffd23f,face,1.28,.45,0).rotation.z=-Math.PI/2;
+for(let i=0;i<3;i++)blob(0x22c55e,.55-i*.14,1.12+i*.05,0,.09,.09,.09);
+for(let i=-1;i<2;i++)blob(0xc2451e,-1.15,.05+i*.17,i*.12,.55,.09,.2);
+const wings=[-1,1].map(s=>{const w=new THREE.Group();w.position.set(-.1,.1,s*.5);face.add(w);blob(0x7c3aed,-.15,0,s*.45,.45,.09,.6,w);return w});
+const pole=new THREE.CylinderGeometry(.9,.9,20,12),ring=new THREE.CylinderGeometry(1.1,1.1,.35,12);
+const gates=Array.from({length:5},()=>{const g=new THREE.Group();scene.add(g);
+  const parts=[-1,1].map(s=>{const p=new THREE.Group();g.add(p);mesh(pole,0x7cb342,p,0,s*10);for(let k=0;k<5;k++)mesh(ring,0x558b2f,p,0,s*(.2+k*4));return p});
+  return{g,parts}});
+let state='menu',y,v,score,passed,t=0,ac;
+function set(o){const gap=Math.max(5,7-score*.08),c=Math.random()*9-4;o.parts[0].position.y=c-gap/2;o.parts[1].position.y=c+gap/2;o.c=c;o.h=gap/2;o.done=false}
+function reset(){y=0;v=0;score=0;gates.forEach((o,i)=>{o.g.position.x=16+i*9;set(o)});$('#s').textContent='0'}
+function beep(f){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.value=.05;o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.08)}catch(e){}}
+let best=0;try{best=+localStorage.getItem('danphe_best')||0}catch(e){}
+$('#b').textContent='Best: '+best;
+function start(){reset();state='play';$('#m').style.display='none';v=9;beep(500)}
+function flap(){if(state=='play'){v=9;beep(500)}}
+function over(){state='menu';beep(130);best=Math.max(best,score);try{localStorage.setItem('danphe_best',best)}catch(e){}
+  $('#t').textContent='Crashed! Score '+score;$('#b').textContent='Best: '+best;$('#go').textContent='Fly again';setTimeout(()=>$('#m').style.display='flex',300)}
+$('#go').onclick=e=>{e.target.blur();start()};
+addEventListener('pointerdown',e=>{if(e.target.id!='go')flap()});
+addEventListener('keydown',e=>{if(e.code=='Space'){e.preventDefault();if(!e.repeat)flap()}});
+function update(dt){
+  v-=25*dt;y+=v*dt;const sp=Math.min(11,6+score*.12);
+  for(const o of gates){const g=o.g;g.position.x-=sp*dt;
+    if(Math.abs(g.position.x)<1.4&&Math.abs(y-o.c)>o.h-.7)return over();
+    if(!o.done&&g.position.x<-1.4){o.done=true;score++;$('#s').textContent=score;beep(900)}
+    if(g.position.x<-18){g.position.x+=45;set(o)}}
+  if(y<-8.5||y>10)over();
+}
+let last=0;
+gl.setAnimationLoop(now=>{const dt=Math.min(.033,(now-last)/1000);last=now;t+=dt;
+  if(state=='play')update(dt);else if(!score)y=Math.sin(t*2)*.5;
+  kite.position.y=y;kite.rotation.z=Math.max(-.6,Math.min(.4,v*.04));
+  const flapA=Math.sin(t*(v>0?22:9))*.7;wings[0].rotation.x=-flapA;wings[1].rotation.x=flapA;
+  gl.render(scene,cam)});
+reset();
+</script></body></html>
